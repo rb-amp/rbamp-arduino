@@ -1248,6 +1248,25 @@ if (dev.begin() && dev.line() == RbAmpLine::Std) {
 }
 ```
 
+### Energy source and minimum library version
+
+`readPeriodSnapshot()` and `energy()` take their period from one of two
+sources, chosen once by `begin()` from the module's capability bits and
+reported in `stdInfo().period_source`:
+
+| Module reports | `period_source` | Period / energy comes from |
+|---|---|---|
+| persisted energy counters (bit 13), with or without banks | `Counters` | the module's counters (a period is the difference of two readings) |
+| snapshot banks only (bit 8) | `Latch` | bank 0 |
+| neither | `None` | the calls refuse with `RB_ERR_NOT_IMPLEMENTED` |
+
+The serial STD image `0x7E` reports both bits. **It needs library 1.6.2 or
+newer** to take its energy from the module's counters. Library 1.6.1 and
+older read the period from bank 0 on that image, that is, energy integrated
+on the host instead of the module's own counters; update the library to
+get the counter-based values. Banks stay available on `0x7E` through the
+calls in [Period snapshot banks](#period-snapshot-banks).
+
 ### Identity
 
 #### `bool stdInfo(RbAmpStdInfo& out) noexcept`
@@ -1404,13 +1423,17 @@ readings themselves are unaffected.
 
 ### Period snapshot banks
 
-The STD module that has snapshot banks keeps eight independent, master-timed
-periods. Typical use: arm the banks you need once; then per bank, on your own
+A STD module that reports snapshot banks (capability bit 8) keeps eight
+independent, master-timed periods. Typical use: arm the banks you need once; then per bank, on your own
 schedule: `stdLatch(bank)` → wait at least 300 ms → `stdReadLatch(bank, snap)`
 → `stdLatchWh(snap, dt, ...)` with the master-measured `dt` since the previous
-snapshot of that bank. Bank 0 is also what `readPeriodSnapshot()` and `energy()`
-use. On a module without snapshot banks (`period_source == Counters`) these calls
-refuse with `RB_ERR_NOT_IMPLEMENTED`.
+snapshot of that bank. The banks are a tool of their own: they are available
+whatever the module's energy source is (see
+[Energy source and minimum library version](#energy-source-and-minimum-library-version)).
+On a module that has no banks, `stdArmBanks()`, `stdLatch()` and `stdReadLatch()`
+refuse with `RB_ERR_NOT_IMPLEMENTED` and write nothing. Bank 0 serves
+`readPeriodSnapshot()` and `energy()` only on a module that has banks and no
+persisted counters.
 
 #### `bool stdArmBanks(uint8_t mask) noexcept`
 
