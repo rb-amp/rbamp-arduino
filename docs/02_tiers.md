@@ -7,8 +7,7 @@
 Check the label on your module; `dev.line()` prints the line after `begin()`.
 
 
-**rbAmp** comes in module lines: **BASIC** and **STANDARD (STD)** (PRO is not
-implemented). A module line is a complete pairing of **hardware revision and
+**rbAmp** comes in module lines: **BASIC** and **STANDARD (STD)**. A module line is a complete pairing of **hardware revision and
 firmware**, not a software flag. Moving between module lines requires a
 physical SKU change, not a firmware update.
 
@@ -24,13 +23,11 @@ see [09 · API reference](09_api_reference.md#std-line-api).
 
 The **BASIC** tier and the **STANDARD (STD)** line are shipping module lines;
 this library supports both (STANDARD (STD) from library 1.6.0, see the README).
-PRO is not implemented.
 
 | Tier | Shipping |
 |---|---|
 | **BASIC** | ✅ yes |
 | **STANDARD (STD)** | ✅ yes (library 1.6.0+) |
-| **PRO** | ❌ not implemented |
 
 ## BASIC — entry tier for consumer metering
 
@@ -146,11 +143,6 @@ All of this is listed call by call in
 - Regenerative loads
 - V2G (vehicle-to-grid) EV charging
 
-## PRO
-
-PRO is not implemented: there are no PRO modules and this library has no
-PRO-specific API.
-
 ## How to detect the line at runtime
 
 ![How to tell which module line you own: read the label or call line() after begin().](images/module-line-detect.png)
@@ -184,7 +176,7 @@ RbAmpVariant variant = dev.readVariant();   // UI1, UI2, UI3, I1, I2, I3, UI5, U
 Throughout the library text and the canonical documentation,
 tier-dependent features are flagged explicitly, for example:
 
-> **STANDARD (STD) / PRO only** — this is not available on a BASIC
+> **STANDARD (STD) only** — this is not available on a BASIC
 > module.
 
 Or, conversely, BASIC-specific behavior:

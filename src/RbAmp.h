@@ -580,6 +580,12 @@ public:
      * and follow it with a calibration. The registry check (unknown code →
      * @c RB_ERR_PARAM, no write) still applies.
      *
+     * Works in factory mode only on a BASIC module of class WiredCT /
+     * BuiltinCT: firmware 1.4.22+ refuses the write otherwise. The model then
+     * stays as it was, nothing is saved, and the call returns @c false with
+     * @c RB_ERR_MODE ("factory-paired module: configuration locked") instead of
+     * a generic parameter error.
+     *
      * @param[in] channel 0..channels()-1.
      * @param[in] code    A generated @c RBAMP_CT_* code.
      * @return @c true on success.
@@ -1246,7 +1252,9 @@ public:
      * Typical use: arm the banks you need once, then per bank on your own
      * schedule: stdLatch(bank) → wait >= 300 ms → stdReadLatch(bank, snap) →
      * stdLatchWh(snap, dt) with the master-measured dt since the previous
-     * latch. Bank 0 is also what readPeriodSnapshot() / energy() use. */
+     * latch. On a module without persisted counters bank 0 is also what
+     * readPeriodSnapshot() / energy() use; a module that has counters keeps its
+     * energy on them and the banks are an independent tool. */
 
     /**
      * @brief Set the accumulate mask: bit b = bank b accumulates (newly armed
@@ -1662,6 +1670,10 @@ private:
      * transport error (error set). */
     bool      ctModelGuard(uint8_t channel, uint8_t code, bool force, bool& skip) noexcept;
     bool      setCtModelImpl(uint8_t channel, uint8_t code, bool force) noexcept;
+    /** After a forced model write on a class-2/3 module the model did not bind:
+     *  true (RB_ERR_MODE set, logged) when the module reports its parameter
+     *  error — firmware 1.4.22+ locks a factory-paired module outside factory mode. */
+    bool      pairedLockRefused(uint8_t cls) noexcept;
 
     /* Post-bind mirror verify (configureChannels). Returns RB_OK if the applied
      * mirror matches; RB_ERR_PARAM if stable-wrong (caller re-binds once);

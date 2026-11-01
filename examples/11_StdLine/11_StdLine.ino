@@ -69,8 +69,9 @@ void setup() {
         /* Arm bank 1 for the demo period alongside bank 0 (keep bit 0 set —
          * readPeriodSnapshot() / energy() depend on it). */
         dev.stdArmBanks((1u << 0) | (1u << kBank));
+        const uint32_t t_req = millis();   /* master time of the request, taken before the call returns */
         dev.stdLatch(kBank);            /* starts the first period of bank 1 */
-        last_latch_ms = millis();
+        last_latch_ms = t_req;
     } else {
         Serial.print(F("line=BASIC fw=0x")); Serial.print(dev.firmwareVersion(), HEX);
         Serial.print(F(" channels=")); Serial.print(dev.channels());

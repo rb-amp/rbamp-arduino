@@ -3,6 +3,21 @@
 The full, detailed history is in [`CHANGELOG.md`](../CHANGELOG.md) at the
 repository root; this chapter keeps the short version.
 
+## 1.6.2 — STD energy stays on the counters, model registry rows, locked-module error
+
+- **STD, images with counters and latch banks**: such a module now keeps
+  `readPeriodSnapshot()` / `energy()` on its persisted counters (before, it
+  silently switched to energy integrated on the host from bank 0). The bank
+  calls `stdArmBanks()` / `stdLatch()` / `stdReadLatch()` stay available and
+  are gated on the bank capability alone. Library 1.6.2 is the minimum for such
+  an image; see [Energy source and minimum library version](09_api_reference.md#energy-source-and-minimum-library-version).
+- New example `12_StdBanks`: two master-timed periods on their own snapshot banks.
+- Sensor-model registry: the 2000:1 clamp rows for 50 A (code 11) and 100 A
+  (code 13) are accepted.
+- `setCTModelChForce()` on a factory-paired BASIC module outside factory mode
+  (firmware 1.4.22+) returns `RB_ERR_MODE` ("configuration locked") and saves
+  nothing; a forced write works in factory mode only.
+
 ## 1.6.1 — STD micro-resolution energy, SCT-013 rating correction, sensor-config guard
 
 Released together with 1.6.0 (the STD line) as the first public release of

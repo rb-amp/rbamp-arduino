@@ -113,7 +113,6 @@ second shipping module line with signed (import / export) energy:
 |---|---|---|---|
 | **BASIC** | signed (negative = export to the grid, visible in real time) | every **100 ms window** of average P is clamped to `max(P, 0)` before being added to the period accumulator | **monotonic** — meters consumption only |
 | **STANDARD (STD)** | signed | import and export accounted separately (snapshot banks, or the module's persisted life-time counters) | net energy = import − export (`wh_net`, `stdReadEnergy()`) |
-| **PRO** | not implemented | not implemented | not implemented |
 
 Details are in chapter [02 · Module tiers](02_tiers.md). At the library
 level the same `RbAmp` class is used regardless of tier; the

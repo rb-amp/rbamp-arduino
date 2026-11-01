@@ -101,10 +101,13 @@ enum class RbAmpLine : uint8_t {
  *        RbAmp::begin() from the module's capability bits and reported in
  *        RbAmpStdInfo::period_source.
  *
- * - @c Latch: the module has latch banks (bank 0 serves readPeriodSnapshot()).
- * - @c Counters: no latch banks, but persisted life-time energy counters — a
- *   period is the difference of two counter readings on the master's schedule
- *   (readPeriodSnapshot() / energy() route onto it; the bank calls refuse).
+ * - @c Latch: the module has latch banks and no counters (bank 0 serves readPeriodSnapshot()).
+ * - @c Counters: persisted life-time energy counters — a period is the
+ *   difference of two counter readings on the master's schedule
+ *   (readPeriodSnapshot() / energy() route onto it). A module that has both
+ *   counters and latch banks reports Counters; its bank calls (stdArmBanks /
+ *   stdLatch / stdReadLatch) work on their own, gated on the bank capability
+ *   bit, and refuse on a module without banks.
  * - @c None: neither — the period / energy calls fail with RB_ERR_NOT_IMPLEMENTED.
  */
 enum class RbAmpStdPeriodSource : uint8_t {

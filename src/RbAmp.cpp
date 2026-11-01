@@ -1127,6 +1127,7 @@ bool RbAmp::setCtModelImpl(uint8_t channel, uint8_t code, bool force) noexcept {
             return false;  /* error already set */
         }
         if (applied != code) {
+            if (force && pairedLockRefused(cls)) return false;
             setError(RB_ERR_PARAM);
             return false;
         }
@@ -1149,7 +1150,26 @@ bool RbAmp::setCtModelImpl(uint8_t channel, uint8_t code, bool force) noexcept {
         return false;
     }
     delay(5);  /* per commands.yaml settle_ms */
+    if (force && sensorClassPaired(cls)) {
+        /* Firmware 1.4.22+ refuses a model write on a factory-paired module
+         * (REG_ERROR = ERR_PARAM, the bound model stays). Do not save a no-op
+         * and do not report it as a generic parameter error. */
+        uint8_t held = 0;
+        if (readCTModelCh(channel, held) && held != code && pairedLockRefused(cls)) {
+            return false;
+        }
+    }
     return saveUserConfig() && sctAfterModelWrite();  /* CT_MODEL is user_config — SAVE_GAINS is factory-gated (silent no-op in production) */
+}
+
+bool RbAmp::pairedLockRefused(uint8_t cls) noexcept {
+    if (!sensorClassPaired(cls)) return false;
+    if (readLastError() != DEV_ERR_PARAM) return false;
+    if (log_) {
+        log_->println(F("[rbamp] factory-paired module: configuration locked (a forced model write works in factory mode only)"));
+    }
+    setError(RB_ERR_MODE);
+    return true;
 }
 
 /* ============================================================================
@@ -2688,9 +2708,12 @@ bool RbAmp::stdBegin() noexcept {
      * first STD modules had latch banks, the current firmware family keeps
      * persisted counters instead (the latch command is unknown there and the
      * bank region unmapped). Decide once, here, so no latch traffic ever
-     * reaches a module without banks (L15). */
-    std_period_src_ = (std_caps_ & rbamp_std::CAP_MULTI_LATCH)    ? RbAmpStdPeriodSource::Latch
-                    : (std_caps_ & rbamp_std::CAP_ONDEVICE_ENERGY) ? RbAmpStdPeriodSource::Counters
+     * reaches a module without banks (L15). The persisted counters win whenever
+     * the module has them: an image that has both (counters AND latch banks)
+     * keeps its energy on the counters, and the bank calls (stdArmBanks /
+     * stdLatch / stdReadLatch) are a separate tool gated on the bank bit. */
+    std_period_src_ = (std_caps_ & rbamp_std::CAP_ONDEVICE_ENERGY) ? RbAmpStdPeriodSource::Counters
+                    : (std_caps_ & rbamp_std::CAP_MULTI_LATCH)    ? RbAmpStdPeriodSource::Latch
                     : RbAmpStdPeriodSource::None;
     std_fw_ver_ = 0;
     if (std_version_ >= 0x35) {
@@ -3083,7 +3106,7 @@ bool RbAmp::stdReadHealth(RbAmpStdHealth& out) noexcept {
 }
 
 bool RbAmp::stdArmBanks(uint8_t mask) noexcept {
-    if (!std_ || std_period_src_ != RbAmpStdPeriodSource::Latch) { setError(RB_ERR_NOT_IMPLEMENTED); return false; }
+    if (!std_ || !(std_caps_ & rbamp_std::CAP_MULTI_LATCH)) { setError(RB_ERR_NOT_IMPLEMENTED); return false; }
     if ((mask & 0x01u) == 0 && log_) {
         log_->println(F("[rbamp] arm mask clears bank 0 — readPeriodSnapshot() will report EMPTY"));
     }
@@ -3093,7 +3116,7 @@ bool RbAmp::stdArmBanks(uint8_t mask) noexcept {
 }
 
 bool RbAmp::stdLatch(uint8_t bank) noexcept {
-    if (!std_ || std_period_src_ != RbAmpStdPeriodSource::Latch) { setError(RB_ERR_NOT_IMPLEMENTED); return false; }
+    if (!std_ || !(std_caps_ & rbamp_std::CAP_MULTI_LATCH)) { setError(RB_ERR_NOT_IMPLEMENTED); return false; }
     if (bank >= rbamp_std::LATCH_MAX) { setError(RB_ERR_PARAM); return false; }
     if (!stdLatchBank(bank)) return false;
     setError(RB_OK);
@@ -3101,7 +3124,7 @@ bool RbAmp::stdLatch(uint8_t bank) noexcept {
 }
 
 bool RbAmp::stdReadLatch(uint8_t bank, RbAmpStdLatch& out) noexcept {
-    if (!std_ || std_period_src_ != RbAmpStdPeriodSource::Latch) { setError(RB_ERR_NOT_IMPLEMENTED); return false; }
+    if (!std_ || !(std_caps_ & rbamp_std::CAP_MULTI_LATCH)) { setError(RB_ERR_NOT_IMPLEMENTED); return false; }
     if (bank >= rbamp_std::LATCH_MAX) { setError(RB_ERR_PARAM); return false; }
     if (!stdReadLatchBank(bank, out)) return false;
     if (out.win_count == 0 && stdRearmIfLost(bank)) {

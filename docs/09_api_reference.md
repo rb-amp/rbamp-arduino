@@ -218,7 +218,7 @@ Peak current on a channel over the RT window.
 
 #### `float readPower(uint8_t ch = 0) noexcept`
 
-> **Native protocol:** [RT register reference (realtime-polling)](https://github.com/rb-amp/rbamp-docs/blob/main/realtime-polling.md#rt-register-reference) · [Bidirectional accounting (STANDARD (STD)) (period-metering)](https://github.com/rb-amp/rbamp-docs/blob/main/period-metering.md#bidirectional-accounting-standard-std)
+> **Native protocol:** [RT register reference (realtime-polling)](https://github.com/rb-amp/rbamp-docs/blob/main/realtime-polling.md#rt-register-reference) · [Bidirectional accounting (period-metering)](https://github.com/rb-amp/rbamp-docs/blob/main/period-metering.md#bidirectional-accounting)
 
 Instantaneous active power on a channel. **Signed** — a negative
 value means export (the load feeds power back into the grid, relevant
@@ -1490,7 +1490,7 @@ they are monotonic with a signed import / export split.
 
 #### `bool stdReadEnergy(RbAmpStdEnergy& out) noexcept`
 
-> **Native protocol:** [Bidirectional accounting (STANDARD (STD)) (period-metering)](https://github.com/rb-amp/rbamp-docs/blob/main/period-metering.md#bidirectional-accounting-standard-std)
+> **Native protocol:** [Bidirectional accounting (period-metering)](https://github.com/rb-amp/rbamp-docs/blob/main/period-metering.md#bidirectional-accounting)
 
 Read the module's life-time counters. Each block is read in one transaction,
 so a 64-bit counter cannot tear across a publish.

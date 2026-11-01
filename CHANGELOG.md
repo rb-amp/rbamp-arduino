@@ -7,6 +7,44 @@ All notable changes to this library are documented here. The format follows
 Public releases resume with this version; intermediate versions were released
 internally only.
 
+## 1.6.2 — STD energy stays on the counters, model registry rows, locked-module error
+
+### Fixed
+
+- **STD, images with counters and latch banks**: a module that advertises both
+  the persisted energy counters (capability bit 13) and the latch banks
+  (bit 8) now keeps `readPeriodSnapshot()` / `energy()` on the counters.
+  Before, such an image silently switched to energy integrated on the host
+  from bank 0. `stdInfo().period_source` reports `Counters` for it. The bank
+  calls `stdArmBanks()`, `stdLatch()` and `stdReadLatch()` stay available as a
+  separate tool, gated on the bank bit only, and refuse (`RB_ERR_NOT_IMPLEMENTED`)
+  on a module without banks.
+
+### Added
+
+- `12_StdBanks` example: two master-timed periods on their own snapshot banks
+  (`stdArmBanks()` → `stdLatch()` → `stdReadLatch()` → `stdLatchWh()`), with
+  the lost-arm case after a module reset and a clean stop on a module without
+  banks. Host-run against a bank firmware model.
+- Sensor-model registry: the 2000:1 clamp rows for **50 A (code 11)** and
+  **100 A (code 13)** are accepted (they were reserved); the SCT-013 rows for
+  100 A and 60 A were already accepted. Code 12 (80 A) stays for modules that
+  are already bound to it.
+
+### Changed
+
+- `11_StdLine`: the start of the bank period is stamped before the latch
+  request, not after the call returns.
+- `setCTModelChForce()` on a BASIC module of class WiredCT / BuiltinCT: firmware
+  1.4.22 and later refuse the write outside factory mode and keep the bound
+  model. The call now returns `false` with `RB_ERR_MODE` ("factory-paired
+  module: configuration locked"), saves nothing and logs the reason, instead of
+  saving an unchanged model and reporting success or a generic parameter error.
+  A forced write works in factory mode only. The normal setters already refuse
+  on a paired module.
+- Documentation: the SCT-013 code list in the README is complete (codes 5 and 7
+  are characterised).
+
 ## 1.6.1 — STD micro-resolution energy, SCT-013 rating correction, sensor-config guard
 
 Released together with 1.6.0 (the STD line) as the first public release of

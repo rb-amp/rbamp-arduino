@@ -68,7 +68,7 @@ arduino-cli lib install RbAmp
 [env:esp32dev]
 platform   = espressif32
 framework  = arduino
-lib_deps   = rbamp/RbAmp@^1.6.1
+lib_deps   = rbamp/RbAmp@^1.6.2
 ```
 
 ### Manual
@@ -155,6 +155,7 @@ Ready sketches in [`examples/`](examples/):
 9. [`09_SeniorSku`](examples/09_SeniorSku/) — 5- and 7-channel modules through the same per-channel calls
 10. [`10_PerChannelModels`](examples/10_PerChannelModels/) — a different current sensor on every channel
 11. [`11_StdLine`](examples/11_StdLine/) — one sketch for both product lines; STD extras (Q / S, health, snapshot banks)
+12. [`12_StdBanks`](examples/12_StdBanks/) — two master-timed periods on their own STD snapshot banks: average power and Wh per period
 
 Each sketch is walked through in detail in [docs/06_examples.md](docs/06_examples.md).
 
