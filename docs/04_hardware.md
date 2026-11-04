@@ -79,9 +79,13 @@ directly.
 
 ### When to disable the built-in pull-ups
 
-If the bus has several rbAmp modules (or other I²C devices with
-their own pull-ups), connecting them in parallel yields too low an
-effective resistance, which:
+With 1–3 modules on a short bus (up to 15 cm) leave the built-in
+pull-ups as they are — do not cut anything. Three built-in 4.7 kΩ
+pairs in parallel give about 1.6 kΩ, which the bus handles at 50–100 kHz
+(3 modules measured at 15 cm, 50 kHz).
+
+With 4 or more modules, or a longer bus, the built-in pull-ups in
+parallel yield too low an effective resistance, which:
 
 - Increases bus consumption
 - May exceed the maximum sink current of the I²C master's output
@@ -89,24 +93,22 @@ effective resistance, which:
 - Adds capacitive load on a long bus while doing little to improve
   noise immunity
 
-Solution: on the bottom side of the board, near the pull-up resistors, there are
-**jumper bridges** (silkscreen `Pull-Up`). Cut them with a sharp
-blade to disable a pull-up:
+In that case cut the pull-ups on **all** modules and fit one external
+pair near the master. On the bottom side of the board, near the pull-up
+resistors, there are **jumper bridges** (silkscreen `Pull-Up`). Cut them
+with a sharp blade to disable a pull-up (bridge them with solder to restore).
 
-- Leave the pull-ups enabled on **only one** module (or
-  move them to a single point near the master).
-- Cut the bridges on the remaining modules.
-- If pull-ups are already present on the master board — cut the bridges
-  on **all** rbAmp modules.
+If pull-ups are already present on the master board, cut the bridges on
+all rbAmp modules for 4+ modules or a long bus; for 2–3 modules measure
+SDA–VCC first and cut only if it reads below ~1 kΩ.
 
 ### Rule of thumb
 
 | rbAmp modules on bus | Pull-ups |
 |:---:|---|
 | 1 | Leave as-is (the built-in 4.7 kΩ works) |
-| 2 | Leave on one, cut on the other |
-| 3 | Cut on all modules, fit one external 2.7…3.3 kΩ pair near the master |
-| 4…6 | Cut on all modules, one external 2.2…2.7 kΩ pair near the master |
+| 2–3, bus up to 15 cm | Leave the built-in pull-ups on all modules — nothing to cut |
+| 4…6, or a long bus | Cut on all modules, one external 2.2…2.7 kΩ pair near the master |
 | 7…16 | Cut on all modules, one external 1.5…2.2 kΩ pair near the master; check the bus capacitance (≤ 400 pF), lower the bus speed if needed |
 
 The external values are recommended values (calculated from the I²C specification: sink current ≤ 3 mA at 3.3 V, bus capacitance ≤ 400 pF). Connect the external pull-ups to **3.3 V** (the logic level of the bus), not to the 5 V `VCC` supply.
@@ -115,7 +117,7 @@ The external values are recommended values (calculated from the I²C specificati
 > the devices unpowered. It should be in the **1.5..4.7 kΩ** range.
 > Lower than that means too many active pull-ups in parallel.
 
-![How many modules are on the bus and which I²C pull-ups stay: keep the built-in pair for one module, keep one for two, cut all and use one external pair for three or more.](images/i2c-pullup-rules.png)
+![How many modules are on the bus and which I²C pull-ups stay: keep the built-in pairs for 1–3 modules on a bus up to 15 cm; for 4 or more modules or a long bus cut all and use one external pair.](images/i2c-pullup-rules.png)
 
 ## I²C bus parameters
 
@@ -492,7 +494,7 @@ ESP32 through `RbAmpFleet`. All the rules and optimizations below are designed
 for exactly this topology; a single module is a special case (the same
 handle, but the fleet calls degenerate into trivial ones).
 
-![Several rbAmp modules on one I²C bus with the built-in pull-ups cut and one external pull-up pair at the master, plus the DRDY options.](images/hw-multimodule-bus.png)
+![Several rbAmp modules on one I²C bus with the built-in pull-ups kept (2–3 modules, bus up to 15 cm); for 4+ modules or a long bus they are cut and one external pair sits at the master. The DRDY options are shown too.](images/hw-multimodule-bus.png)
 
 ### Typical deployments
 
@@ -505,7 +507,7 @@ handle, but the fleet calls degenerate into trivial ones).
 ### Electrical limits
 
 - **Module count**: up to ~16 (total bus capacitance ≤ 400 pF at 100 kHz; at 50 kHz there is more margin).
-- **Pull-ups for the fleet bus (important)**: each module ships with built-in 4.7 kΩ. On a multi-module bus N pull-ups work in parallel → the sink is overloaded and the bus cannot pull down to LOW. **Cut the built-in pull-ups on all modules except one** (or cut them on all and keep **only external** pull-ups (2.7…3.3 kΩ for 3 modules, lower for larger buses — see the table above) to 3.3 V at a single point on the bus — recommended for long runs / noise / ESP32 as master).
+- **Pull-ups for the fleet bus (important)**: each module ships with built-in 4.7 kΩ. With 1–3 modules on a bus up to 15 cm keep them. With 4 or more modules, or a long bus, N pull-ups in parallel overload the sink and the bus cannot pull down to LOW: **cut the built-in pull-ups on all modules** and keep **one external pair** (2.2…2.7 kΩ for 4–6 modules, 1.5…2.2 kΩ for 7–16 — see the table above) to 3.3 V at a single point near the master — also recommended for noise / ESP32 as master.
 - The ESP32's internal pull-ups (~45 kΩ) are **too weak** for a multi-module bus with real run lengths — **external** pull-ups are needed (values: see the table above). This is part of the three-layer mitigation against bus-hang on a marginal bus — see [10 · Troubleshooting](10_troubleshooting.md), the section "ESP32 project hangs".
 
 ### Addressing — provisioning and field-swap (production-OK)

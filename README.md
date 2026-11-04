@@ -46,7 +46,7 @@ The module connects to the master with four wires: `VCC`, `GND`, `SDA`, `SCL`. O
 | `SDA`, `SCL` | 3.3 V logic, **5 V-tolerant** — works with both 3.3 V masters (ESP32) and 5 V masters (Arduino UNO/Nano) |
 | `DRDY` | open-drain, 3.3 V level, ~10 µs LOW pulse every 100 ms (one per measurement window; STD images up to 0x7B: every 200 ms) |
 
-The board has **built-in 4.7 kΩ pull-ups to 3.3 V** on SDA and SCL — a single-module setup needs no external pull-ups. On a multi-module bus, cut the `Pull-Up` jumper to disable them (see [04_hardware.md](docs/04_hardware.md)).
+The board has **built-in 4.7 kΩ pull-ups to 3.3 V** on SDA and SCL — a single-module setup needs no external pull-ups. With 1–3 modules on a bus up to 15 cm leave them on; with 4+ modules or a long bus cut the `Pull-Up` jumpers on all modules and fit one external pair (see [04_hardware.md](docs/04_hardware.md)).
 
 The default I²C address is `0x50` (7-bit). Bus speed: UNO / Mega / STM32 / RP2040 100 kHz; ESP32 / ESP8266 50 kHz. Do not use 400 kHz.
 

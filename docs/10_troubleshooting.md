@@ -406,11 +406,11 @@ every run right up to the hang itself.
 
 1. **External pull-up (~4.7 kΩ) on SDA and SCL** to 3.3 V at a single
    point on the bus. The ESP32-internal pull-ups (~45 kΩ) and the ones
-   built into the modules (~10 kΩ with N modules in parallel) are weak
-   for a multi-module bus of real length. Cut the built-in ones on all
-   modules but one (or on all of them — then you rely solely on the
-   external ones). See [04 · Wiring](04_hardware.md) section
-   "Multi-module bus — the primary topology".
+   built into the modules are weak or too many in parallel for a
+   multi-module bus of real length. With 4+ modules or a long bus cut the
+   built-in ones on all modules and rely on one external pair near the
+   master (values: see [04 · Wiring](04_hardware.md), section "Rule of thumb"; topology:
+   "Multi-module bus — the primary topology").
 2. **Don't run a production build with the debugger NRST attached.** In
    a debug session the reset line can hold SDA/SCL in an undefined
    state on detach/attach, triggering a bus-wedge on the next
