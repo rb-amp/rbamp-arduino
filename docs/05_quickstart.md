@@ -47,7 +47,7 @@ lib_deps   = rbamp/RbAmp@^1.6.1
 
 ## Step 2 — Wiring
 
-> ⚠ **Mains voltage can kill.** Disconnect and lock out the circuit before connecting the L/N terminals or fitting the clamp; have a qualified person do mains wiring and any work inside a panel. Clamp ONE conductor only (L) — never the whole cable (L+N cancel to ~0). Fuse the L tap per local rules.
+> ⚠ For work inside an electrical panel, call a qualified electrician. Clamp ONE conductor only (L) — never the whole cable (L+N cancel to ~0).
 
 Four low-voltage wires plus an optional DRDY, then the mains terminals:
 

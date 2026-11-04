@@ -7,7 +7,7 @@
 
 `RbAmp` is an Arduino library for **rbAmp** modules — compact hardware meters for AC current and voltage with an I²C interface. The module has an on-board isolated analog front-end and factory calibration.
 
-> **Mains voltage can kill.** Disconnect and lock out the circuit before connecting the L/N terminals or fitting the clamp; have a qualified person do mains wiring and any work inside a panel. Clamp ONE conductor only (L) — never the whole cable (L+N cancel to ~0). Fuse the L tap per local rules.
+> For work inside an electrical panel, call a qualified electrician. Clamp ONE conductor only (L) — never the whole cable (L+N cancel to ~0).
 
 From an integrator's point of view, rbAmp behaves like any other I²C slave device: power it up, read registers, get values in physical units (volts, amperes, watts). No signal processing on the master side is required.
 

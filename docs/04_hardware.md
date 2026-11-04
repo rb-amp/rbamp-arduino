@@ -67,7 +67,6 @@ The LV side (I²C, power, `DRDY`) is isolated from the mains terminals.
 Treat the mains terminals and the CT-side wiring as live.
 
 - The module's `GND` is not connected to the mains line or neutral.
-- Do not touch the L/N terminals or the clamp conductor while the circuit is energised.
 
 > ⚠ Do not open the module enclosure — this voids the factory calibration.
 
@@ -146,7 +145,7 @@ rbAmp:
 
 ## Mains-side wiring (sensors)
 
-> ⚠ **Mains voltage can kill.** Disconnect and lock out the circuit before connecting the L/N terminals or fitting the clamp; have a qualified person do mains wiring and any work inside a panel. Clamp ONE conductor only (L) — never the whole cable (L+N cancel to ~0). Fuse the L tap per local rules.
+> ⚠ For work inside an electrical panel, call a qualified electrician. Clamp ONE conductor only (L) — never the whole cable (L+N cancel to ~0).
 
 ### Voltage sensor (UI* variants)
 
