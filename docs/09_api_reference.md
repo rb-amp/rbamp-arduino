@@ -321,7 +321,13 @@ sequence under the hood:
    specification.
 5. Check the snapshot ready flag. If 0 — set `RB_ERR_STALE` and record
    the timestamp (so the next snapshot does not double-count by
-   `dt`).
+   `dt`). On a BASIC module a repeated window is stale too: the ready flag
+   stays set until the next latch and a latch can be lost after its ACK, so a
+   read that returns the same latch time and commit count as the last consumed
+   snapshot, without a module restart, is rejected with `RB_ERR_STALE` —
+   nothing is integrated and the timestamp is not advanced. After a stale
+   result retry **with** a latch; `skip_latch = true` is valid only right after
+   a not-valid result of your own latch.
 6. Read `avg_p[0..channels-1]` + `max_p` + `latch_ms`.
 7. Update the timestamp + call `energy().tick(out, channels_)` for
    automatic Wh integration.

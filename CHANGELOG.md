@@ -7,6 +7,19 @@ All notable changes to this library are documented here. The format follows
 Public releases resume with this version; intermediate versions were released
 internally only.
 
+## Unreleased
+
+### Fixed
+
+- **BASIC**: `readPeriodSnapshot()` rejects a repeated window. When a latch is
+  acknowledged but not executed by the module, the next read returned the
+  previous window with the valid flag set and the same energy was booked
+  twice. A read whose latch time and commit count equal those of the last
+  consumed snapshot, with no module restart in between, now fails with
+  `RB_ERR_STALE` like a stale one: nothing is integrated and the anchor is not
+  advanced. After it, retry with a latch; `skip_latch = true` is valid only
+  right after a not-valid result of your own latch.
+
 ## 1.6.2 — STD energy stays on the counters, model registry rows, locked-module error
 
 ### Fixed

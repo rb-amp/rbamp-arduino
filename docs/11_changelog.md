@@ -3,6 +3,12 @@
 The full, detailed history is in [`CHANGELOG.md`](../CHANGELOG.md) at the
 repository root; this chapter keeps the short version.
 
+## Unreleased
+
+- **BASIC**: `readPeriodSnapshot()` rejects a repeated window (a latch that
+  was acknowledged but not executed used to book the previous window twice).
+  It fails with `RB_ERR_STALE`; retry with a latch.
+
 ## 1.6.2 — STD energy stays on the counters, model registry rows, locked-module error
 
 - **STD, images with counters and latch banks**: such a module now keeps

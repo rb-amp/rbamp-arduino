@@ -348,6 +348,13 @@ public:
      *  -# delay(settle_ms) — default 50 ms per SPEC.
      *  -# Read REG_V03_PERIOD_VALID; if bit 0 == 0 the snapshot is stale
      *     (lastError() = RB_ERR_STALE).
+     *     On BASIC a repeated window is stale too: the module keeps the valid
+     *     flag until the next latch and a latch can be lost after its ACK, so a
+     *     read that returns the same latch_ms (0xEC) and commit count (0xBE) as
+     *     the last consumed snapshot, without a module restart, is rejected the
+     *     same way (nothing integrated, anchor not advanced). After a stale
+     *     result retry WITH a latch: @c skip_latch = true is valid only right
+     *     after a not-valid result of your own latch.
      *  -# Read avg_p for each populated channel + max_p + latch_ms.
      *  -# Compute master_dt_ms from millis() since previous successful snapshot.
      *  -# Call energy().tick() to integrate into per-channel Wh totals.
@@ -1879,6 +1886,13 @@ private:
     uint32_t       prev_latch_ms_;
     uint32_t       current_latch_ms_;
     bool           have_prev_latch_;
+    /* BASIC repeated-window guard: (0xEC, 0xBE) of the last consumed window and
+     * the last seen uptime (restart detector). Cleared in begin(). */
+    uint32_t       basic_prev_latch_ms_;
+    uint32_t       basic_prev_commit_cnt_;
+    bool           basic_have_prev_win_;
+    uint32_t       basic_last_uptime_s_;
+    bool           basic_have_uptime_;
 
     /* Address-change two-step state */
     uint8_t        pending_addr_;

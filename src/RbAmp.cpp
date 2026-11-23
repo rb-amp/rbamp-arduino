@@ -68,6 +68,11 @@ RbAmp::RbAmp(TwoWire& bus, uint8_t addr, RbAmpTopology hint) noexcept
       prev_latch_ms_(0),
       current_latch_ms_(0),
       have_prev_latch_(false),
+      basic_prev_latch_ms_(0),
+      basic_prev_commit_cnt_(0),
+      basic_have_prev_win_(false),
+      basic_last_uptime_s_(0),
+      basic_have_uptime_(false),
       pending_addr_(0),
       pending_addr_armed_ms_(0),
       addr_change_armed_(false),
@@ -143,6 +148,8 @@ bool RbAmp::begin() noexcept {
     prev_latch_ms_ = millis();
     current_latch_ms_ = prev_latch_ms_;
     have_prev_latch_ = true;
+    basic_have_prev_win_ = false;   /* repeated-window guard: nothing consumed yet */
+    basic_have_uptime_   = false;
     delay(SETTLE_MS_LATCH_PERIOD);
 
     /* Event flags as found (RESET_OCCURRED tells the caller the module
@@ -165,6 +172,8 @@ bool RbAmp::basicPrimePeriod() noexcept {
     prev_latch_ms_ = millis();
     current_latch_ms_ = prev_latch_ms_;
     have_prev_latch_ = true;
+    basic_have_prev_win_ = false;   /* repeated-window guard: nothing consumed yet */
+    basic_have_uptime_   = false;
     delay(SETTLE_MS_LATCH_PERIOD);
     setError(RB_OK);
     return true;
@@ -831,6 +840,32 @@ bool RbAmp::readPeriodSnapshot(RbAmpPeriodSnapshot& out,
         return false;
     }
 
+    /* 4b. Repeated-window guard. The module keeps REG 0x07 set until the next
+     *     latch and a latch can be lost after its ACK, so a lost latch makes
+     *     this read return the PREVIOUS window with valid = 1. Bitwise-equal
+     *     latch time (0xEC) and commit count (0xBE) to the last consumed window,
+     *     with no module restart (uptime not lower; 0 = unknown), mean exactly
+     *     that: treat it as stale — nothing integrated, anchor and remembered
+     *     pair untouched. */
+    uint32_t win_latch_ms = 0, win_commit = 0, win_uptime = 0;
+    if (!readU32LE(REG_V03_PERIOD_LATCH_MS, win_latch_ms) ||
+        !readU32LE(REG_V03_PERIOD_COMMIT_CNT, win_commit)) {
+        setError(RB_ERR_IO);
+        return false;
+    }
+    if (!readU32LE(v2::REG_UPTIME_S, win_uptime)) win_uptime = 0;
+    const bool restarted = basic_have_uptime_ && win_uptime != 0 && win_uptime < basic_last_uptime_s_;
+    if (basic_have_prev_win_ && !restarted &&
+        win_latch_ms == basic_prev_latch_ms_ && win_commit == basic_prev_commit_cnt_) {
+        setError(RB_ERR_STALE);
+        if (log_) log_->println(F("[rbamp] period REPEATED (same window as the last consumed one) - latch lost, discarded, anchor held; retry with a latch"));
+        return false;
+    }
+    if (win_uptime != 0) {
+        basic_last_uptime_s_ = win_uptime;
+        basic_have_uptime_   = true;
+    }
+
     /* 5. Read avg_p for every populated channel */
     for (uint8_t ch = 0; ch < channels_; ++ch) {
         out.avg_p[ch] = readPeriodAvgPower(ch);
@@ -840,7 +875,7 @@ bool RbAmp::readPeriodSnapshot(RbAmpPeriodSnapshot& out,
         }
     }
     out.max_p = readPeriodMaxPower();
-    out.latch_ms = readPeriodLatchMs();
+    out.latch_ms = win_latch_ms;
     out.valid = true;
     {
         float t = 0.0f;
@@ -853,6 +888,9 @@ bool RbAmp::readPeriodSnapshot(RbAmpPeriodSnapshot& out,
      *    prev rolls to current — next dt will measure (next_latch - this_latch). */
     prev_latch_ms_ = current_latch_ms_;
     have_prev_latch_ = true;
+    basic_prev_latch_ms_    = win_latch_ms;
+    basic_prev_commit_cnt_  = win_commit;
+    basic_have_prev_win_    = true;
     energy_.tick(out, channels_);
 
     setError(RB_OK);
