@@ -5,6 +5,13 @@ repository root; this chapter keeps the short version.
 
 ## Unreleased
 
+## 1.6.3 — CT configuration is no longer refused by module class alone
+
+- **BASIC**: `setSensorClass()` / `setCTModel()` / `configureChannels()` refuse
+  only what the module itself refuses (a `WiredCT` module that already carries
+  a model; a model bind on `BuiltinCT`). Other modules take the write in any
+  mode; a module-side refusal is detected by read-back (`RB_ERR_MODE`, nothing
+  saved). STD unchanged.
 - **BASIC**: `readPeriodSnapshot()` rejects a repeated window (a latch that
   was acknowledged but not executed used to book the previous window twice).
   It fails with `RB_ERR_STALE`; retry with a latch.

@@ -386,10 +386,13 @@ For a detailed model-selection guide see [03 · Current sensor selection](03_sen
 > **Read-before-write.** The setters read the module first. Writing a class
 > or model the module already holds is a no-op (`true`, no bus write, no
 > flash cycle), so a stored configuration can be re-applied on every boot
-> without touching the module's calibration. A module of class `WiredCT` or
-> `BuiltinCT` (shipped and calibrated together with its sensor) is not
-> reconfigured: the setter returns `false` with `RB_ERR_MODE` and writes
-> nothing. `setCTModelChForce()` is the service path.
+> without touching the module's calibration. A `WiredCT` module that already
+> carries a model (shipped calibrated together with its sensor), and a model
+> bind on a `BuiltinCT` module, are not reconfigured: the setter returns
+> `false` with `RB_ERR_MODE` and writes nothing. Every other module takes the
+> write; the library does not read the module mode before it. If the module
+> itself refuses a write, the result is the same `RB_ERR_MODE` and nothing is
+> saved. `setCTModelChForce()` is for re-pairing.
 
 > **Setting a CT model restarts the module.** On BASIC firmware up to 1.4.19
 > with the SCT-013 class, `setCTModel()` (both forms) and `configureChannels()`
@@ -520,8 +523,9 @@ Typed-enum overload of the per-channel form (SCT-013 codes only).
 **Service path.** Same as `setCTModel(channel, code)` but writes regardless of
 the module's class and of the model the channel currently holds. It replaces
 the paired calibration of that channel with the model's generic preset — use
-it only when re-pairing a module with a new sensor in service, and follow it
-with a calibration. A code absent from the registry is still rejected
+it only when re-pairing a module with a new sensor, and follow it with a
+calibration. A module calibrated with its fitted sensor can still refuse the
+write itself (`RB_ERR_MODE`, nothing saved). A code absent from the registry is still rejected
 (`RB_ERR_PARAM`, no write).
 
 **Returns**: `true` on success.

@@ -9,8 +9,20 @@ internally only.
 
 ## Unreleased
 
+## 1.6.3 — CT configuration is no longer refused by module class alone
+
 ### Fixed
 
+- **BASIC**: the sensor-class and CT-model setters (`setSensorClass()`,
+  `setCTModel()` both forms, `configureChannels()`) refused every module of
+  class `WiredCT` / `BuiltinCT` before touching the bus, including a module
+  that had no model bound yet. The refusal now follows what the module itself
+  does: a `WiredCT` module that already carries a model, and a model bind on a
+  `BuiltinCT` module. Any other module takes the write whatever its mode (the
+  library never reads the mode register). A write the module refuses on its
+  own is detected by read-back: `RB_ERR_MODE`, nothing is saved. The
+  `RB_ERR_MODE` text no longer mentions factory mode. STD behaviour is
+  unchanged.
 - **BASIC**: `readPeriodSnapshot()` rejects a repeated window. When a latch is
   acknowledged but not executed by the module, the next read returned the
   previous window with the valid flag set and the same energy was booked

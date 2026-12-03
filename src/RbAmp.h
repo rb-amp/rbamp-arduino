@@ -411,10 +411,11 @@ public:
      *     the unchanged value, clears every channel's CT model and its
      *     calibration shape, so re-applying a stored configuration on every
      *     reconnect used to destroy the unit's calibration;
-     *   - a module whose class is WiredCT or BuiltinCT (shipped and calibrated
+     *   - a WiredCT module that already carries a CT model (shipped calibrated
      *     together with its sensor) is not rewritten: @c false with
-     *     @c RB_ERR_MODE and no bus write. Service re-pairing goes through
-     *     setCTModelChForce().
+     *     @c RB_ERR_MODE and no bus write. Every other module accepts the
+     *     write; the module's own refusal shows as read-back. The module mode
+     *     register is never consulted.
      *
      * Otherwise writes REG_SENSOR_CLASS (0x25), issues CMD_SAVE_USER_CONFIG
      * (0x32) and waits 700 ms for the flash erase. Blocking. (SENSOR_CLASS is
@@ -499,7 +500,8 @@ public:
      *
      * Read-before-write guard as in @c setCTModel(channel, code): the model
      * channel 0 already holds is not re-applied (no bus write), and a module of
-     * class WiredCT / BuiltinCT is not reconfigured (@c RB_ERR_MODE).
+     * a WiredCT module that already carries a model, or a BuiltinCT module, is
+     * not reconfigured (@c RB_ERR_MODE).
      *
      * @param[in] code CT-model code — use a generated @c RBAMP_CT_* define
      *                 (RbAmpSensorModels.h), e.g. @c RBAMP_CT_SCT013_030 or
@@ -560,9 +562,11 @@ public:
      *   - the model the channel already holds (readCTModelCh()) is a no-op:
      *     @c true with NO bus write and no flash cycle, which makes re-applying
      *     a stored configuration on every reconnect safe;
-     *   - a module of class WiredCT or BuiltinCT (calibrated together with its
-     *     fitted sensor) returns @c false with @c RB_ERR_MODE and no bus write;
-     *     setCTModelChForce() is the service path.
+     *   - a WiredCT module that already carries a model, or a BuiltinCT module
+     *     (calibrated together with its fitted sensor), returns @c false with
+     *     @c RB_ERR_MODE and no bus write. Any other module takes the write
+     *     whatever its mode; a module-side refusal is detected by read-back
+     *     (@c RB_ERR_MODE, nothing saved).
      *
      * On the STD line the model is a REFERENCE only (sensor label — it sets no
      * gain; the module is calibrated per channel): written to the per-channel
@@ -587,11 +591,10 @@ public:
      * and follow it with a calibration. The registry check (unknown code →
      * @c RB_ERR_PARAM, no write) still applies.
      *
-     * Works in factory mode only on a BASIC module of class WiredCT /
-     * BuiltinCT: firmware 1.4.22+ refuses the write otherwise. The model then
-     * stays as it was, nothing is saved, and the call returns @c false with
-     * @c RB_ERR_MODE ("factory-paired module: configuration locked") instead of
-     * a generic parameter error.
+     * A BASIC module of class WiredCT / BuiltinCT that is calibrated with its
+     * sensor refuses the write (firmware 1.4.22+). The model then stays as it
+     * was, nothing is saved, and the call returns @c false with
+     * @c RB_ERR_MODE instead of a generic parameter error.
      *
      * @param[in] channel 0..channels()-1.
      * @param[in] code    A generated @c RBAMP_CT_* code.
@@ -631,8 +634,8 @@ public:
      * Read-before-write (see setSensorClass() and setCTModel(channel, code)):
      * a class or model the module already holds is not rewritten, so
      * re-applying the same configuration costs only reads and no flash cycle.
-     * A module of class WiredCT / BuiltinCT is not reconfigured, and a request
-     * to bind models under one of those classes is refused up front — in both
+     * A WiredCT module that already carries a model is not reconfigured, and a
+     * request to bind models on a BuiltinCT module is refused up front — in both
      * cases @c false with @c RB_ERR_MODE and nothing written.
      *
      * @param[in] cls    Sensor class to apply first.
@@ -1665,13 +1668,16 @@ private:
     /* Read-before-write policy for the sensor class / CT model setters. The
      * firmware clears the models on ANY class write and re-applies the generic
      * preset on ANY model write, so an unchanged value must not reach the bus,
-     * and a factory-paired module (class 2 / 3) is not reconfigured without
-     * the explicit force path. Pure functions — host-tested. */
+     * and a module that holds a fitted-sensor calibration (WiredCT with a model,
+     * BuiltinCT) is not reconfigured without the explicit force path. Pure functions — host-tested. */
     enum class WritePolicy : uint8_t { Proceed, Noop, Paired };
     static bool        sensorClassPaired(uint8_t cls) noexcept;
-    static WritePolicy sensorClassWritePolicy(uint8_t cur, uint8_t want) noexcept;
-    static WritePolicy ctModelWritePolicy(uint8_t cls, uint8_t held, uint8_t want,
-                                          bool force) noexcept;
+    static WritePolicy sensorClassWritePolicy(uint8_t cur, uint8_t want, bool locked) noexcept;
+    static WritePolicy ctModelWritePolicy(uint8_t held, uint8_t want, bool force,
+                                          bool locked) noexcept;
+    /** The module's own CT-config refusal (BASIC; STD keeps the class 2/3 rule): WiredCT with a model set, or a
+     *  model bind on BuiltinCT. Bus reads only; the mode register is not used. */
+    bool      ctConfigLocked(uint8_t cls, bool modelWrite) noexcept;
     /* Reads class + the channel's applied model and applies ctModelWritePolicy.
      * skip = nothing to write (RB_OK). false = refused (RB_ERR_MODE) or a
      * transport error (error set). */
@@ -1679,7 +1685,7 @@ private:
     bool      setCtModelImpl(uint8_t channel, uint8_t code, bool force) noexcept;
     /** After a forced model write on a class-2/3 module the model did not bind:
      *  true (RB_ERR_MODE set, logged) when the module reports its parameter
-     *  error — firmware 1.4.22+ locks a factory-paired module outside factory mode. */
+     *  error — firmware 1.4.22+ locks a module calibrated with its fitted sensor. */
     bool      pairedLockRefused(uint8_t cls) noexcept;
 
     /* Post-bind mirror verify (configureChannels). Returns RB_OK if the applied

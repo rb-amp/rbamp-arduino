@@ -917,7 +917,7 @@ bool RbAmp::setSensorClass(RbAmpSensorClass cls) noexcept {
     if (!readSensorClass(cur)) {
         return false;   /* error already set */
     }
-    switch (sensorClassWritePolicy(cur, static_cast<uint8_t>(cls))) {
+    switch (sensorClassWritePolicy(cur, static_cast<uint8_t>(cls), ctConfigLocked(cur, false))) {
         case WritePolicy::Noop:
             setError(RB_OK);
             return true;
@@ -979,17 +979,32 @@ bool RbAmp::sensorClassPaired(uint8_t cls) noexcept {
     return cls == RBAMP_SENSOR_CLASS_WIRED_CT || cls == RBAMP_SENSOR_CLASS_BUILTIN_CT;
 }
 
-RbAmp::WritePolicy RbAmp::sensorClassWritePolicy(uint8_t cur, uint8_t want) noexcept {
+/* The module's own refusal (BASIC): class WiredCT with any channel model set
+ * refuses a class rewrite and any model bind; class BuiltinCT takes no model
+ * bind (per-unit calibration, no preset). Everything else is accepted and a
+ * refusal shows as read-back. The module mode register is never consulted. */
+bool RbAmp::ctConfigLocked(uint8_t cls, bool modelWrite) noexcept {
+    if (std_) return sensorClassPaired(cls);   /* STD: unchanged released behaviour */
+    if (cls == RBAMP_SENSOR_CLASS_BUILTIN_CT) return modelWrite;
+    if (cls != RBAMP_SENSOR_CLASS_WIRED_CT) return false;
+    for (uint8_t ch = 0; ch < channels_; ++ch) {
+        uint8_t m = 0;
+        if (readCTModelCh(ch, m) && m != 0) return true;
+    }
+    return false;
+}
+
+RbAmp::WritePolicy RbAmp::sensorClassWritePolicy(uint8_t cur, uint8_t want, bool locked) noexcept {
     if (cur == want) return WritePolicy::Noop;
-    if (sensorClassPaired(cur)) return WritePolicy::Paired;
+    if (locked) return WritePolicy::Paired;
     return WritePolicy::Proceed;
 }
 
-RbAmp::WritePolicy RbAmp::ctModelWritePolicy(uint8_t cls, uint8_t held, uint8_t want,
-                                             bool force) noexcept {
+RbAmp::WritePolicy RbAmp::ctModelWritePolicy(uint8_t held, uint8_t want,
+                                             bool force, bool locked) noexcept {
     if (force) return WritePolicy::Proceed;
     if (held == want) return WritePolicy::Noop;
-    if (sensorClassPaired(cls)) return WritePolicy::Paired;
+    if (locked) return WritePolicy::Paired;
     return WritePolicy::Proceed;
 }
 
@@ -1002,7 +1017,7 @@ bool RbAmp::ctModelGuard(uint8_t channel, uint8_t code, bool force, bool& skip) 
     if (!readCTModelCh(channel, held)) {
         held = 0xFF;    /* unreadable mirror: never mistaken for "same" */
     }
-    switch (ctModelWritePolicy(cls, held, code, force)) {
+    switch (ctModelWritePolicy(held, code, force, force ? false : ctConfigLocked(cls, true))) {
         case WritePolicy::Noop:
             skip = true;
             setError(RB_OK);
@@ -1013,7 +1028,7 @@ bool RbAmp::ctModelGuard(uint8_t channel, uint8_t code, bool force, bool& skip) 
                 log_->print(channel);
                 log_->print(F(" refused: the module is calibrated with its fitted sensor (class "));
                 log_->print(cls);
-                log_->println(F("); use setCTModelChForce in service"));
+                log_->println(F("); use setCTModelChForce when re-pairing"));
             }
             setError(RB_ERR_MODE);
             return false;
@@ -1076,6 +1091,14 @@ bool RbAmp::setCTModel(uint8_t code) noexcept {
         return false;
     }
     delay(SETTLE_MS_SET_CT_MODEL_CH0);
+    {
+        /* The module's own refusal shows as read-back (REG_ERROR = ERR_PARAM). */
+        uint8_t cls0 = 0, held0 = 0;
+        if (readU8(REG_SENSOR_CLASS, cls0) && sensorClassPaired(cls0) &&
+            readCTModelCh(0, held0) && held0 != code && pairedLockRefused(cls0)) {
+            return false;
+        }
+    }
     return saveUserConfig() && sctAfterModelWrite();  /* CT_MODEL is user_config — SAVE_GAINS is factory-gated (silent no-op in production) */
 }
 
@@ -1165,7 +1188,7 @@ bool RbAmp::setCtModelImpl(uint8_t channel, uint8_t code, bool force) noexcept {
             return false;  /* error already set */
         }
         if (applied != code) {
-            if (force && pairedLockRefused(cls)) return false;
+            if (pairedLockRefused(cls)) return false;
             setError(RB_ERR_PARAM);
             return false;
         }
@@ -1188,7 +1211,7 @@ bool RbAmp::setCtModelImpl(uint8_t channel, uint8_t code, bool force) noexcept {
         return false;
     }
     delay(5);  /* per commands.yaml settle_ms */
-    if (force && sensorClassPaired(cls)) {
+    if (sensorClassPaired(cls)) {
         /* Firmware 1.4.22+ refuses a model write on a factory-paired module
          * (REG_ERROR = ERR_PARAM, the bound model stays). Do not save a no-op
          * and do not report it as a generic parameter error. */
@@ -1204,7 +1227,7 @@ bool RbAmp::pairedLockRefused(uint8_t cls) noexcept {
     if (!sensorClassPaired(cls)) return false;
     if (readLastError() != DEV_ERR_PARAM) return false;
     if (log_) {
-        log_->println(F("[rbamp] factory-paired module: configuration locked (a forced model write works in factory mode only)"));
+        log_->println(F("[rbamp] factory-paired module: configuration locked by the module"));
     }
     setError(RB_ERR_MODE);
     return true;
@@ -1504,10 +1527,10 @@ bool RbAmp::configureChannels(RbAmpSensorClass cls, const uint8_t* models, uint8
     /* 0. A factory-paired class takes no model binds through this path (the
      *    service path is setCTModelChForce): refuse BEFORE the class write so
      *    nothing is half-applied. */
-    if (sensorClassPaired(static_cast<uint8_t>(cls))) {
+    if (ctConfigLocked(static_cast<uint8_t>(cls), true)) {
         for (uint8_t ch = 0; ch < n; ++ch) {
             if (models[ch] != 0) {
-                if (log_) log_->println(F("[rbamp] configureChannels refused: class 2/3 modules are calibrated with their fitted sensor"));
+                if (log_) log_->println(F("[rbamp] configureChannels refused: the module is calibrated with its fitted sensor"));
                 setError(RB_ERR_MODE);
                 return false;
             }
@@ -2154,7 +2177,7 @@ const char* RbAmp::errorString(int8_t code) noexcept {
         case RB_ERR_NOT_READY:      return "Device not ready";
         case RB_ERR_STALE:          return "Period snapshot stale";
         case RB_ERR_PARAM:          return "Bad parameter";
-        case RB_ERR_MODE:           return "Not allowed in the module's current mode (factory mode / service path required)";
+        case RB_ERR_MODE:           return "Refused by the module (configuration locked with its fitted sensor, or a gated command)";
         case RB_ERR_CHECKSUM:       return "Value check failed — checksum / signature / range";
         case RB_ERR_VERSION:        return "Unsupported firmware version";
         case RB_ERR_NOT_IMPLEMENTED: return "Not implemented on this firmware";
